@@ -84,6 +84,19 @@ async function classify($: $, command: string, background: boolean): Promise<Pla
   }
 }
 
+async function forget($: $, command: string): Promise<void> {
+  if (S.bin === undefined) return
+  try {
+    const cwd = await $.session.cwd()
+    const session = await $.session.id()
+    await $.process.run([S.bin, 'forget', '--session', session, '--cwd', cwd, '--', command], {
+      timeoutMs: CLASSIFY_TIMEOUT_MS,
+    })
+  } catch {
+    // Left alone, the answer runs out in a minute.
+  }
+}
+
 function size(v: number): string {
   if (v >= 1 << 30) return `${(v / (1 << 30)).toFixed(1)}G`
   if (v >= 1 << 20) return `${Math.round(v / (1 << 20))}M`
@@ -147,6 +160,9 @@ export const register: Register = on => {
       return next(e)
     }
     S.refused.set(key, now)
+    // This call will not run: take its answer back, so it does not bind
+    // the next run of the command (the background resend).
+    await forget($, e.command)
     // Changing the call here (setting run_in_background) would void auto
     // mode's review of it, so the model is asked to send it again itself.
     void refreshBand($)
