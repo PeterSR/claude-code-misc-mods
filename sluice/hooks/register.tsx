@@ -38,6 +38,7 @@ type Plan = {
   class?: string
   need?: Record<string, number>
   provisional?: string[]
+  answer?: number // the answer's id, for forget
 }
 
 type JobStatus = { namespace: string; class: string; command?: string; reason?: string }
@@ -84,12 +85,12 @@ async function classify($: $, command: string, background: boolean): Promise<Pla
   }
 }
 
-async function forget($: $, command: string): Promise<void> {
-  if (S.bin === undefined) return
+async function forget($: $, command: string, answer: number | undefined): Promise<void> {
+  if (S.bin === undefined || answer === undefined) return
   try {
     const cwd = await $.session.cwd()
     const session = await $.session.id()
-    await $.process.run([S.bin, 'forget', '--session', session, '--cwd', cwd, '--', command], {
+    await $.process.run([S.bin, 'forget', '--id', String(answer), '--session', session, '--cwd', cwd, '--', command], {
       timeoutMs: CLASSIFY_TIMEOUT_MS,
     })
   } catch {
@@ -162,7 +163,7 @@ export const register: Register = on => {
     S.refused.set(key, now)
     // This call will not run: take its answer back, so it does not bind
     // the next run of the command (the background resend).
-    await forget($, e.command)
+    await forget($, e.command, plan.answer)
     // Changing the call here (setting run_in_background) would void auto
     // mode's review of it, so the model is asked to send it again itself.
     void refreshBand($)
