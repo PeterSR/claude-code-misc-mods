@@ -44,6 +44,10 @@ type Status = { running?: JobStatus[] | null; waiting?: JobStatus[] | null }
 
 const S = {
   bin: undefined as string | undefined, // the sluice binary, when the prefix is sluice
+  // Background tasks turned off: heavy calls cannot be sent there, so none
+  // is refused.
+  noBackground: false,
+  lastRefused: undefined as string | undefined,
   poll: undefined as { cancel: () => void } | undefined,
 }
 
@@ -104,6 +108,8 @@ async function refreshBand($: $): Promise<void> {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     S.bin = await findBin($)
+    const off = await $.env.get('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS')
+    S.noBackground = off !== undefined && off !== '' && off !== '0' && off !== 'false'
     S.poll?.cancel()
     S.poll = S.bin === undefined ? undefined : $.clock.every(POLL_MS, () => void refreshBand($))
     void refreshBand($)
@@ -111,9 +117,19 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    if (S.bin === undefined || e.run_in_background === true) return next(e)
+    if (S.bin === undefined || S.noBackground) return next(e)
+    // Classified in the background too: that binds the run that follows to
+    // this answer, so sluice queues it rather than treating it as a call
+    // with a timeout.
     const plan = await classify($, e.command)
-    if (plan?.class !== 'heavy') return next(e)
+    if (e.run_in_background === true || plan?.class !== 'heavy') return next(e)
+    // Sent in the foreground a second time in a row: let it through rather
+    // than refuse forever (sluice starts it within a minute either way).
+    if (S.lastRefused === e.command) {
+      S.lastRefused = undefined
+      return next(e)
+    }
+    S.lastRefused = e.command
     // Changing the call here (setting run_in_background) would void auto
     // mode's review of it, so the model is asked to send it again itself.
     void refreshBand($)
