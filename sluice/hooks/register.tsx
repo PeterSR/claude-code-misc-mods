@@ -58,15 +58,17 @@ async function findBin($: $): Promise<string | undefined> {
   return prefix.slice(0, -'-exec'.length)
 }
 
-// A background call is classified --patient: its run is bound to the answer
-// and may wait in the queue as long as it takes. A foreground call only
-// peeks, so a run the mod lets through keeps the short wait Claude Code's
-// Bash timeout allows.
+// Every call is classified for this session, binding the run that follows.
+// A background call is classified --patient: its run may wait in the queue
+// as long as it takes. A foreground call binds as impatient, so a run the
+// mod lets through keeps the short wait Claude Code's Bash timeout allows,
+// and it replaces any answer left from a background call that never ran.
 async function classify($: $, command: string, background: boolean): Promise<Plan | undefined> {
   if (S.bin === undefined) return undefined
   try {
     const cwd = await $.session.cwd()
-    const r = await $.process.run([S.bin, 'classify', background ? '--patient' : '--peek', '--cwd', cwd, '--', command], {
+    const session = await $.session.id()
+    const r = await $.process.run([S.bin, 'classify', ...(background ? ['--patient'] : []), '--session', session, '--cwd', cwd, '--', command], {
       timeoutMs: CLASSIFY_TIMEOUT_MS,
     })
     if (r.exitCode !== 0) return undefined
@@ -128,8 +130,8 @@ export const register: Register = on => {
     const plan = await classify($, e.command, e.run_in_background === true)
     if (e.run_in_background === true || plan?.class !== 'heavy') return next(e)
     // Sent in the foreground a second time in a row: let it through rather
-    // than refuse forever. Peeked, not bound, so sluice starts it within a
-    // minute either way, inside the Bash timeout.
+    // than refuse forever. Bound as impatient, so sluice starts it within
+    // 30 s either way, inside the Bash timeout.
     if (S.lastRefused === e.command) {
       S.lastRefused = undefined
       return next(e)
