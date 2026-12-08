@@ -5,6 +5,7 @@ Small [Claude Code](https://claude.com/claude-code) mods: plugins built on Claud
 ```sh
 claude plugin marketplace add PeterSR/claude-code-misc-mods
 claude plugin install whilst@misc-mods --scope user
+claude plugin install sluice@misc-mods --scope user
 ```
 
 To work on a mod, add a local clone as the marketplace instead (`claude plugin marketplace add ~/path/to/claude-code-misc-mods`). Claude Code then reads the mod from the folder itself, and `/reload-plugins` picks up edits without a reinstall.
@@ -62,3 +63,19 @@ Linux with a user session bus, `busctl` (part of systemd) and whilst. Without `X
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## sluice
+
+Connects Claude Code to [sluice](https://github.com/PeterSR/systemd-sluice), which lets work through at the rate the machine can take: a heavy command waits until there is room for it, so several sessions running test suites at once no longer push the machine into swap.
+
+sluice shapes Bash commands through Claude Code's shell prefix. Point it at the `sluice-exec` link that `sluice install` creates, in your settings:
+
+```json
+{ "env": { "CLAUDE_CODE_SHELL_PREFIX": "/usr/local/bin/sluice-exec" } }
+```
+
+A foreground Bash call that waits in sluice's queue would run into its own timeout, so the mod asks sluice how it classifies each Bash call before it runs. A heavy command sent in the foreground is refused with a message asking the model to send it again in the background, where it may wait and the model is notified when it ends. (Changing the call's input instead would void auto mode's review of it.) sluice keeps that answer for the run that follows, so the two agree.
+
+While anything waits, a line above the prompt shows sluice's queue and why its head waits.
+
+Without the shell prefix pointing at sluice, the mod does nothing. If the daemon is not running, or classifying takes longer than two seconds, a call goes through unchanged.

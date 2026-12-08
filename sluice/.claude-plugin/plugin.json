@@ -1,0 +1,11 @@
+{
+  "name": "sluice",
+  "version": "0.1.0",
+  "description": "Connects Claude Code to sluice: heavy Bash commands run in the background while sluice queues them, and a line above the prompt shows the queue",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Peter Severin Rasmussen"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/PeterSR/claude-code-misc-mods"
+}
