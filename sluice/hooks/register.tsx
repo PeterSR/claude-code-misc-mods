@@ -29,6 +29,7 @@ type $ = EngineInterface
 const band = atom({ plugin: 'sluice', key: 'band' } as const, null as SluiceBand)
 
 const POLL_MS = 10_000
+const REFUSE_FOR_MS = 10 * 60 * 1000
 const CLASSIFY_TIMEOUT_MS = 2_000
 
 type Plan = {
@@ -47,7 +48,12 @@ const S = {
   // Background tasks turned off: heavy calls cannot be sent there, so none
   // is refused.
   noBackground: false,
-  lastRefused: undefined as string | undefined,
+  // Inside a sluice job (a claude -p run as one), Bash calls run directly,
+  // so nothing is classified or refused.
+  inJob: false,
+  // Commands refused lately, by session and command: a command sent in the
+  // foreground again within REFUSE_FOR_MS goes through.
+  refused: new Map<string, number>(),
   poll: undefined as { cancel: () => void } | undefined,
 }
 
@@ -116,6 +122,7 @@ export const register: Register = on => {
     S.bin = await findBin($)
     const off = await $.env.get('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS')
     S.noBackground = off !== undefined && off !== '' && off !== '0' && off !== 'false'
+    S.inJob = ((await $.env.get('SLUICE_JOB')) ?? '') !== ''
     S.poll?.cancel()
     S.poll = S.bin === undefined ? undefined : $.clock.every(POLL_MS, () => void refreshBand($))
     void refreshBand($)
@@ -123,20 +130,23 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    if (S.bin === undefined || S.noBackground) return next(e)
+    if (S.bin === undefined || S.noBackground || S.inJob) return next(e)
     // Classified in the background too: that binds the run that follows to
     // this answer, so sluice queues it rather than treating it as a call
     // with a timeout.
     const plan = await classify($, e.command, e.run_in_background === true)
     if (e.run_in_background === true || plan?.class !== 'heavy') return next(e)
-    // Sent in the foreground a second time in a row: let it through rather
+    // Sent in the foreground again after a refusal: let it through rather
     // than refuse forever. Bound as impatient, so sluice starts it within
-    // 30 s either way, inside the Bash timeout.
-    if (S.lastRefused === e.command) {
-      S.lastRefused = undefined
+    // 20 s either way, inside the Bash timeout.
+    const now = Date.now()
+    for (const [k, at] of S.refused) if (now - at > REFUSE_FOR_MS) S.refused.delete(k)
+    const key = `${await $.session.id()}\u0000${e.command}`
+    if (S.refused.has(key)) {
+      S.refused.delete(key)
       return next(e)
     }
-    S.lastRefused = e.command
+    S.refused.set(key, now)
     // Changing the call here (setting run_in_background) would void auto
     // mode's review of it, so the model is asked to send it again itself.
     void refreshBand($)
