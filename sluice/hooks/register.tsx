@@ -42,7 +42,7 @@ type Plan = {
 }
 
 type JobStatus = { namespace: string; class: string; command?: string; reason?: string }
-type Status = { running?: JobStatus[] | null; waiting?: JobStatus[] | null }
+type Status = { running?: JobStatus[] | null; waiting?: JobStatus[] | null; degraded?: string }
 
 const S = {
   bin: undefined as string | undefined, // the sluice binary, when the prefix is sluice
@@ -118,7 +118,11 @@ async function refreshBand($: $): Promise<void> {
         const st = JSON.parse(r.stdout) as Status
         const waiting = st.waiting ?? []
         const head = waiting[0]
-        if (head !== undefined) {
+        if (st.degraded) {
+          // The daemon holds the socket but could not start: every command
+          // runs directly, so this shows even when nothing waits.
+          text = `sluice: degraded: ${st.degraded.split('\n')[0]}`
+        } else if (head !== undefined) {
           const running = st.running?.length ?? 0
           const why = head.reason ? `: ${head.reason}` : ''
           text = `sluice: ${running} running, ${waiting.length} waiting${why}`
