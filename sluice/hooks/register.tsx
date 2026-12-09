@@ -121,7 +121,8 @@ async function refreshBand($: $): Promise<void> {
         if (st.degraded) {
           // The daemon holds the socket but could not start: every command
           // runs directly, so this shows even when nothing waits.
-          text = `sluice: degraded: ${st.degraded.split('\n')[0]}`
+          const why = st.degraded.split('\n')[0]
+          text = `sluice: degraded: ${why.length > 80 ? `${why.slice(0, 79)}…` : why}`
         } else if (head !== undefined) {
           const running = st.running?.length ?? 0
           const why = head.reason ? `: ${head.reason}` : ''
