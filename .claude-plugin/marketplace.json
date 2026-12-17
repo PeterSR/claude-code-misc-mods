@@ -17,6 +17,11 @@
       "name": "sluice",
       "source": "./sluice",
       "description": "Connects Claude Code to sluice: heavy Bash commands run in the background while sluice queues them, and a line above the prompt shows the queue"
+    },
+    {
+      "name": "self-service",
+      "source": "./self-service",
+      "description": "Lets Claude look after its own session: check its context use, compact and carry on, switch Remote Control on and off, and run the slash commands you allow"
     }
   ]
 }

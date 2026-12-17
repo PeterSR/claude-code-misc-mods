@@ -1,0 +1,19 @@
+{
+  "name": "self-service",
+  "version": "0.1.0",
+  "description": "Lets Claude look after its own session: check its context use, compact and carry on, switch Remote Control on and off, and run the slash commands you allow",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Peter Severin Rasmussen"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/PeterSR/claude-code-misc-mods",
+  "userConfig": {
+    "commands": {
+      "type": "string",
+      "title": "Slash commands Claude may run",
+      "description": "Comma separated, without the slash. Compacting and Remote Control have tools of their own and need no entry here",
+      "default": "context, usage, rename, recap, reload-plugins, reload-skills"
+    }
+  }
+}

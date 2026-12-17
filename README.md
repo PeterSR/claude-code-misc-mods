@@ -6,6 +6,7 @@ Small [Claude Code](https://claude.com/claude-code) mods: plugins built on Claud
 claude plugin marketplace add PeterSR/claude-code-misc-mods
 claude plugin install whilst@misc-mods --scope user
 claude plugin install sluice@misc-mods --scope user
+claude plugin install self-service@misc-mods --scope user
 ```
 
 To work on a mod, add a local clone as the marketplace instead (`claude plugin marketplace add ~/path/to/claude-code-misc-mods`). Claude Code then reads the mod from the folder itself, and `/reload-plugins` picks up edits without a reinstall.
@@ -59,6 +60,29 @@ The turn hooks do no I/O of their own. Each switch between busy and idle costs o
 ### Requirements
 
 Linux with a user session bus, `busctl` (part of systemd) and whilst. Without `XDG_RUNTIME_DIR` the busy signal is off. Without whilst's state file, no line is shown.
+
+## self-service
+
+Lets Claude look after its own session. It gives the model four tools:
+
+| Tool | What it does |
+| --- | --- |
+| `session_status` | Reads how full the context window is, when auto-compaction runs, and whether Remote Control is connected |
+| `compact` | Runs `/compact`, with instructions for what the summary must keep |
+| `remote_control` | Switches Remote Control on or off for this session |
+| `run_command` | Runs a slash command you allow |
+
+A slash command cannot run during a turn, so `compact` and `run_command` end the turn, and the command runs once the session is idle. Claude can leave itself a `resume` note, which then starts its next turn, so it can compact and carry on unattended. Without a note the session waits for you.
+
+Reading the status never asks. The other tools go through Claude Code's permission check, so your permission rules and auto mode apply to them. Only the main conversation can use those three, not subagents, and headless runs (`claude -p`) get none of the tools.
+
+### Allowed commands
+
+The option `commands` (in `/config`) lists what `run_command` may run: by default `context, usage, rename, recap, reload-plugins, reload-skills`. Think before adding commands that change permissions or the account, such as `permissions`, `add-dir`, `config` or `login`, or that drop the conversation, such as `clear`. Commands that open a dialog wait there for you.
+
+### Remote Control
+
+Switching it on runs `/remote-control`, when the turn ends. Switching it off takes effect at once, but only where "Enable Remote Control for all sessions" in `/config` is `false`. With any other value the mod would have to change that setting for every session, so it refuses, and you disconnect with `/remote-control` yourself.
 
 ## License
 
