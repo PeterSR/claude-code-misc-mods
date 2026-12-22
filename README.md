@@ -63,7 +63,7 @@ Linux with a user session bus, `busctl` (part of systemd) and whilst. Without `X
 
 ## self-service
 
-Lets Claude look after its own session. It gives the model four tools:
+Lets Claude look after its own session. It gives the model these tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -71,14 +71,25 @@ Lets Claude look after its own session. It gives the model four tools:
 | `compact` | Runs `/compact`, with instructions for what the summary must keep |
 | `remote_control` | Switches Remote Control on or off for this session |
 | `run_command` | Runs a slash command you allow |
+| `run_sensitive_command` | Runs a slash command you allow only on request. Not there unless you list one |
 
-A slash command cannot run during a turn, so `compact` and `run_command` end the turn, and the command runs once the session is idle. Claude can leave itself a `resume` note, which then starts its next turn, so it can compact and carry on unattended. Without a note the session waits for you.
+A slash command cannot run during a turn, so `compact` and the two command tools end the turn, and the command runs once the session is idle. Claude can leave itself a `resume` note, which then starts its next turn, so it can compact and carry on unattended. Without a note the session waits for you. If you interrupt the turn, the command does not run. Claude can resume itself 10 times in a row; after that it has to wait until you write something. A reload of the mod while a command waits loses the command or its note.
 
-Reading the status never asks. The other tools go through Claude Code's permission check, so your permission rules and auto mode apply to them. Only the main conversation can use those three, not subagents, and headless runs (`claude -p`) get none of the tools.
+Reading the status never asks. The other tools go through Claude Code's permission check, so your permission rules and auto mode apply to them. Only the main conversation can use those, not subagents, and headless runs (`claude -p`) get none of the tools.
 
 ### Allowed commands
 
-The option `commands` (in `/config`) lists what `run_command` may run: by default `context, usage, rename, recap, reload-plugins, reload-skills`. Think before adding commands that change permissions or the account, such as `permissions`, `add-dir`, `config` or `login`, or that drop the conversation, such as `clear`. Commands that open a dialog wait there for you.
+The option `commands` (in `/config`) lists what `run_command` may run: by default `context, rename`. One permission rule for the tool covers every command on the list with any arguments, and rules for a skill may not apply when it runs this way. Do not add these there:
+
+- `reload-plugins` and `reload-skills`: Claude could edit a plugin in a local folder, this one included, and load its own change
+- commands that change permissions or the account, such as `permissions`, `add-dir`, `config` or `login`
+- commands that drop the conversation, such as `clear`
+
+Put them in the option `sensitiveCommands` instead, if Claude should run them at all. They then have a tool of their own, so always allowing `run_command` does not cover them. Before one runs, the mod asks a model (Sonnet) whether you asked for that command. It reads up to 16 recent entries: your messages, Claude's answers for context, and which sensitive commands already ran. Any wording or language works, and so does a yes to Claude's question. A general go-ahead does not count, nor do Claude's notes to itself or other mods' messages. Without a clear yes, or when the model cannot be reached, the command is refused and Claude is told to ask you.
+
+Each check is a small model request that counts toward your usage. It is a model's judgment, not a guarantee. To be prompted every time, give `mcp__self-service__run_sensitive_command` a permission `ask` rule.
+
+Commands that open a dialog or a panel, such as `usage`, hold the session up until you close it.
 
 ### Remote Control
 

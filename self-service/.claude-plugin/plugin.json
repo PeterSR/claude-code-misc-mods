@@ -12,8 +12,14 @@
     "commands": {
       "type": "string",
       "title": "Slash commands Claude may run",
-      "description": "Comma separated, without the slash. Compacting and Remote Control have tools of their own and need no entry here",
-      "default": "context, usage, rename, recap, reload-plugins, reload-skills"
+      "description": "Comma separated, without the slash. One permission rule covers them all, with any arguments. Compacting and Remote Control have tools of their own and need no entry here",
+      "default": "context, rename"
+    },
+    "sensitiveCommands": {
+      "type": "string",
+      "title": "Slash commands Claude may run only when asked",
+      "description": "Comma separated, such as reload-plugins. Each runs only when a model that reads your recent messages finds that you asked for it",
+      "default": ""
     }
   }
 }

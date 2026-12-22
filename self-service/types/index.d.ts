@@ -8,5 +8,6 @@ declare module 'claude-code' {
     'mcp__self-service__compact': Resume & { instructions?: string }
     'mcp__self-service__remote_control': { enabled: boolean }
     'mcp__self-service__run_command': Resume & { command: string; args?: string }
+    'mcp__self-service__run_sensitive_command': Resume & { command: string; args?: string }
   }
 }
