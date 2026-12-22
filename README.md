@@ -109,8 +109,10 @@ sluice shapes Bash commands through Claude Code's shell prefix. Point it at the 
 { "env": { "CLAUDE_CODE_SHELL_PREFIX": "/usr/local/bin/sluice-exec" } }
 ```
 
-A foreground Bash call that waits in sluice's queue would run into its own timeout, so the mod asks sluice how it classifies each Bash call before it runs. A heavy command sent in the foreground is refused with a message asking the model to send it again in the background, where it may wait and the model is notified when it ends. (Changing the call's input instead would void auto mode's review of it.) sluice keeps that answer for the run that follows, so the two agree.
+A foreground Bash call that waits in sluice's queue would run into its own timeout, so the mod asks sluice how it classifies each Bash call before it runs. A heavy command sent in the foreground is refused with a message asking the model to send it again in the background, where it may wait for room. The model is notified when it ends, except that a subagent's or a headless session's background commands may be stopped when it finishes, so there it is told to wait for the result. (Changing the call's input instead would void auto mode's review of it.) sluice keeps that answer for the run that follows, so the two agree.
 
-While anything waits, a line above the prompt shows sluice's queue and why its head waits.
+A command sent in the foreground again within 10 minutes of its refusal goes through, so nothing is refused forever. Nothing is refused where background tasks are turned off or inside a sluice job.
+
+While anything waits, a line above the prompt shows sluice's queue and why its head waits. It also shows when the daemon is degraded. It is read every 10 seconds.
 
 Without the shell prefix pointing at sluice, the mod does nothing. If the daemon is not running, or classifying takes longer than two seconds, a call goes through unchanged.
